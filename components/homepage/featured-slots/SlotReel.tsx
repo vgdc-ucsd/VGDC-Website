@@ -1,6 +1,6 @@
 "use client"
 
-import Image from "next/image"
+import SafeImage from "@/components/global/SafeImage"
 import { motion } from "framer-motion"
 import {
   isMascot,
@@ -108,7 +108,7 @@ function SlotFace({ game }: { game: SlotSymbol }) {
     )
   }
   return (
-    <Image
+    <SafeImage
       src={game.image}
       alt=""
       fill

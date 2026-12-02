@@ -54,6 +54,8 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
   const lastWinner = useRef<SlotSymbol | null>(null)
   // Mirrors `spinning` for animation callbacks, which can fire with stale props
   const spinningRef = useRef(false)
+  // Viewport callbacks must see a user pull even before React rerenders.
+  const hasPulledRef = useRef(false)
 
   const spin = useCallback(
     (targets: SlotSymbol[], newWinner: SlotSymbol | null) => {
@@ -83,12 +85,14 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
 
   //intro spin gives random 5 games
   function introSpin() {
+    if (hasPulledRef.current) return
     spin(pickRandomSlots(games, REEL_COUNT), null)
   }
 
   const pullLever = useCallback(
     (mascot?: SlotMascot) => {
       if (spinningRef.current) return
+      hasPulledRef.current = true
       setHasPulled(true)
       const chosen = mascot ?? pickOutcome(games, lastWinner.current)
       lastWinner.current = chosen
