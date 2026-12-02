@@ -88,3 +88,13 @@ export async function getShowcaseGames(): Promise<Result<ShowcaseGamesDetails[]>
     return { ok: false, error: "Internal server error" }
   }
 }
+
+/**
+ * Gets the games with the VGDC Seal of Approval (featured on the homepage).
+ * @returns List of sealed games details.
+ */
+export async function getSealedGames(): Promise<Result<ShowcaseGamesDetails[]>> {
+  const games = await getShowcaseGames()
+  if (!games.ok) return games
+  return { ok: true, data: games.data.filter((game) => game.vgdcApproved) }
+}
