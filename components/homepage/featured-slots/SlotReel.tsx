@@ -2,18 +2,24 @@
 
 import Image from "next/image"
 import { motion } from "framer-motion"
-import { stripEndY, type SlotGame } from "./slotLogic"
+import {
+  isMascot,
+  slotHref,
+  slotTitle,
+  stripEndY,
+  type SlotSymbol,
+} from "./slotLogic"
 
 type SlotReelProps = {
   /** Games this reel scrolls through; the last one is where it stops. */
-  strip: SlotGame[]
+  strip: SlotSymbol[]
   /** Changes on every spin; restarts the animation. */
   spinId: number
   /** Seconds the spin lasts (later reels spin longer so they stop left to right). */
   duration: number
   spinning: boolean
   onStop: () => void
-  onHover: (game: SlotGame | null) => void
+  onHover: (game: SlotSymbol | null) => void
 }
 
 export default function SlotReel({
@@ -26,17 +32,18 @@ export default function SlotReel({
 }: SlotReelProps) {
   const n = strip.length
   const face = strip[n - 1]
-  // Games without a link fall back to the showcase page
-  const href = face.link || "/games"
+  const mascot = isMascot(face)
+  const href = spinning ? undefined : slotHref(face)
 
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={face.title}
-      aria-disabled={spinning}
-      tabIndex={spinning ? -1 : 0}
+      role={mascot ? "img" : "link"}
+      aria-label={slotTitle(face)}
+      aria-disabled={!href}
+      tabIndex={href ? 0 : -1}
       onMouseEnter={() => onHover(face)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(face)}
@@ -54,7 +61,10 @@ export default function SlotReel({
         animate={{
           y: stripEndY(n),
           // Motion smear while the reel is moving fast
-          filter: n > 1 ? ["blur(0px)", "blur(3px)", "blur(3px)", "blur(0px)"] : "blur(0px)",
+          filter:
+            n > 1
+              ? ["blur(0px)", "blur(3px)", "blur(3px)", "blur(0px)"]
+              : "blur(0px)",
         }}
         transition={{
           y: { duration: n > 1 ? duration : 0, ease: [0.15, 0.85, 0.3, 1.04] },
@@ -89,7 +99,7 @@ export default function SlotReel({
   )
 }
 
-function SlotFace({ game }: { game: SlotGame }) {
+function SlotFace({ game }: { game: SlotSymbol }) {
   if (!game.image) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-neutral-900 p-1 text-center font-mojangles text-[8px] text-white sm:text-xs">
@@ -103,7 +113,11 @@ function SlotFace({ game }: { game: SlotGame }) {
       alt=""
       fill
       sizes="(min-width: 768px) 20vw, 18vw"
-      className="object-cover transition-transform duration-300 group-hover:scale-110"
+      className={
+        isMascot(game)
+          ? "object-contain p-1 sm:p-2"
+          : "object-cover transition-transform duration-300 group-hover:scale-110"
+      }
     />
   )
 }

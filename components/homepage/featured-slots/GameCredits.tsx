@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { useReducedMotion } from "framer-motion"
 import styles from "./SlotMachine.module.css"
 
-/** Only scroll credits that are wider than the marquee's available space. */
+//credits scroll passes from left to right
 export default function GameCredits({
   credits,
   onDurationChange,

@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import { motion, useReducedMotion } from "framer-motion"
 import SlotReel from "./SlotReel"
@@ -10,11 +10,17 @@ import GameMarquee from "./GameMarquee"
 import styles from "./SlotMachine.module.css"
 import {
   REEL_COUNT,
+  MASCOTS,
   buildStrip,
   initialSlots,
   pickRandomSlots,
-  pickWinner,
+  pickOutcome,
+  isMascot,
+  slotHref,
+  slotTitle,
   type SlotGame,
+  type SlotMascot,
+  type SlotSymbol,
 } from "./slotLogic"
 
 // Random-filler length of each reel's strip, before the target
@@ -26,61 +32,105 @@ const SPIN_STAGGER = 0.35
 
 /**
  * The homepage "Featured Games" slot machine. Shows 5 sealed games;
- * the lever spins all reels and lands every one on the same random game.
+ * the lever lands all reels on 1 game
+ * or one of the four mascot for 15% of the chance.
  */
 export default function SlotMachine({ games }: { games: SlotGame[] }) {
   const reduceMotion = useReducedMotion()
+  const symbols = useMemo(() => [...games, ...MASCOTS], [games])
+  const machineRef = useRef<HTMLDivElement>(null)
 
   // One strip per reel; the last item of each is what the reel shows
-  const [strips, setStrips] = useState<SlotGame[][]>(() =>
+  const [strips, setStrips] = useState<SlotSymbol[][]>(() =>
     initialSlots(games).map((g) => [g])
   )
   const [spinId, setSpinId] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [hasPulled, setHasPulled] = useState(false)
-  const [hovered, setHovered] = useState<SlotGame | null>(null)
-  const [winner, setWinner] = useState<SlotGame | null>(null)
+  const [hovered, setHovered] = useState<SlotSymbol | null>(null)
+  const [winner, setWinner] = useState<SlotSymbol | null>(null)
   // Revealed when the last reel stops (null for the intro spin)
-  const pendingWinner = useRef<SlotGame | null>(null)
-  const lastWinner = useRef<SlotGame | null>(null)
+  const pendingWinner = useRef<SlotSymbol | null>(null)
+  const lastWinner = useRef<SlotSymbol | null>(null)
   // Mirrors `spinning` for animation callbacks, which can fire with stale props
   const spinningRef = useRef(false)
 
-  function spin(targets: SlotGame[], newWinner: SlotGame | null) {
-    const newStrips = targets.map((target, i) => {
-      if (reduceMotion) return [target]
-      const length =
-        STRIP_MIN + Math.floor(Math.random() * (STRIP_MAX - STRIP_MIN + 1))
-      const current = strips[i][strips[i].length - 1]
-      return buildStrip(games, current, target, length)
-    })
-    setStrips(newStrips)
-    setSpinId((id) => id + 1)
-    setHovered(null)
+  const spin = useCallback(
+    (targets: SlotSymbol[], newWinner: SlotSymbol | null) => {
+      const newStrips = targets.map((target, i) => {
+        if (reduceMotion) return [target]
+        const length =
+          STRIP_MIN + Math.floor(Math.random() * (STRIP_MAX - STRIP_MIN + 1))
+        const current = strips[i][strips[i].length - 1]
+        return buildStrip(symbols, current, target, length)
+      })
+      setStrips(newStrips)
+      setSpinId((id) => id + 1)
+      setHovered(null)
 
-    // Nothing to animate (reduced motion): land right away
-    if (newStrips.every((strip) => strip.length <= 1)) {
-      setWinner(newWinner)
-      return
-    }
-    pendingWinner.current = newWinner
-    spinningRef.current = true
-    setSpinning(true)
-    setWinner(null)
-  }
+      // Nothing to animate (reduced motion): land right away
+      if (newStrips.every((strip) => strip.length <= 1)) {
+        setWinner(newWinner)
+        return
+      }
+      pendingWinner.current = newWinner
+      spinningRef.current = true
+      setSpinning(true)
+      setWinner(null)
+    },
+    [reduceMotion, strips, symbols]
+  )
 
-  // First time the machine scrolls into view: roll into a random lineup
+  //intro spin gives random 5 games
   function introSpin() {
     spin(pickRandomSlots(games, REEL_COUNT), null)
   }
 
-  function pullLever() {
-    if (spinningRef.current) return
-    setHasPulled(true)
-    const chosen = pickWinner(games, lastWinner.current)
-    lastWinner.current = chosen
-    spin(Array(REEL_COUNT).fill(chosen), chosen)
-  }
+  const pullLever = useCallback(
+    (mascot?: SlotMascot) => {
+      if (spinningRef.current) return
+      setHasPulled(true)
+      const chosen = mascot ?? pickOutcome(games, lastWinner.current)
+      lastWinner.current = chosen
+      spin(Array(REEL_COUNT).fill(chosen), chosen)
+    },
+    [games, spin]
+  )
+
+  useEffect(() => {
+    function onMascotKey(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        spinningRef.current
+      )
+        return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]'
+        )
+      )
+        return
+      const bounds = machineRef.current?.getBoundingClientRect()
+      if (!bounds || bounds.bottom <= 0 || bounds.top >= window.innerHeight)
+        return
+      const mascot = MASCOTS.find(
+        (item) => item.title[0].toLowerCase() === event.key.toLowerCase()
+      )
+      if (mascot) {
+        event.preventDefault()
+        pullLever(mascot)
+      }
+    }
+    window.addEventListener("keydown", onMascotKey)
+    return () => window.removeEventListener("keydown", onMascotKey)
+  }, [pullLever])
 
   // Only the last (slowest) reel ends the spin
   function onReelStop(i: number) {
@@ -90,23 +140,27 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
     setWinner(pendingWinner.current)
   }
 
-  function onHover(game: SlotGame | null) {
+  function onHover(game: SlotSymbol | null) {
     if (!spinning) setHovered(game)
   }
 
-  // What the marquee says, by priority
+  //Rolling texts
   let display: string
   if (spinning) display = "UC San Diego VGDC Features..."
-  else if (hovered) display = hovered.title
-  else if (winner) display = winner.title
+  else if (hovered) display = slotTitle(hovered)
+  else if (winner) display = slotTitle(winner)
   else display = "TAKE A SPIN!"
-  const displayedGame = spinning ? null : (hovered ?? winner)
+  const displayedSymbol = spinning ? null : (hovered ?? winner)
+  const displayedGame =
+    displayedSymbol && !isMascot(displayedSymbol) ? displayedSymbol : null
   const year = displayedGame?.releaseDate.slice(-4)
   const credits = displayedGame?.credits.trim()
-  const canPlay = !spinning && winner !== null
+  const playHref = !spinning && winner ? slotHref(winner) : undefined
+  const canPlay = playHref !== undefined
 
   return (
     <motion.div
+      ref={machineRef}
       initial={{ opacity: 0, translateY: 50 }}
       whileInView={{ opacity: 1, translateY: 0 }}
       viewport={{ once: true, amount: 0.5 }}
@@ -118,8 +172,8 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
         <Image
           src="/slot-machine-frame.png"
           alt=""
-          width={1121}
-          height={673}
+          width={2242}
+          height={1346}
           unoptimized
           draggable={false}
           className={styles.artwork}
@@ -131,7 +185,7 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
             className="relative flex h-full items-center justify-center overflow-hidden bg-black px-3"
           >
             <GameMarquee
-              key={displayedGame?.id ?? display}
+              key={displayedSymbol?.id ?? display}
               title={display}
               year={year}
               credits={credits}
@@ -179,7 +233,7 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
           >
             <motion.a
               role="link"
-              href={canPlay ? winner.link || "/games" : undefined}
+              href={playHref}
               target="_blank"
               rel="noopener noreferrer"
               aria-disabled={!canPlay}
@@ -189,7 +243,9 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
               className={`inline-flex min-h-11 items-center px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-vgdc-light-green sm:px-6 sm:text-lg ${
                 canPlay
                   ? "text-white hover:bg-black/20"
-                  : "cursor-wait text-white/60"
+                  : spinning
+                    ? "cursor-wait text-white/60"
+                    : "cursor-not-allowed text-white/60"
               }`}
             >
               ▶ PLAY THE GAME

@@ -1,4 +1,4 @@
-/* Coordinates follow the supplied PNG's visible cabinet: (89, 215), 943 × 365.
+/* Half-resolution coordinates for the 2242 × 1346 PNG: cabinet (89, 215), 943 × 365.
    Crop its transparent canvas in CSS so the original artwork stays intact. */
 .cabinet {
   position: relative;

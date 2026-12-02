@@ -3,22 +3,65 @@ import type { ShowcaseGamesDetails } from "@/lib/showcase_games"
 /** A game that can land in a slot (any game with the VGDC seal). */
 export type SlotGame = ShowcaseGamesDetails
 
-/** Number of reels in the machine. */
+export type SlotMascot = {
+  kind: "mascot"
+  id: string
+  title: string
+  image: string
+}
+
+export type SlotSymbol = SlotGame | SlotMascot
+
+export const MASCOT_CHANCE = 0.15
+export const MASCOTS: SlotMascot[] = [
+  {
+    kind: "mascot",
+    id: "mascot-vivi",
+    title: "Vivi",
+    image: "/mascots/vivi.png",
+  },
+  {
+    kind: "mascot",
+    id: "mascot-cici",
+    title: "Cici",
+    image: "/mascots/cici.png",
+  },
+  {
+    kind: "mascot",
+    id: "mascot-doug",
+    title: "Doug",
+    image: "/mascots/doug.png",
+  },
+  {
+    kind: "mascot",
+    id: "mascot-gigi",
+    title: "Gigi",
+    image: "/mascots/gigi.png",
+  },
+]
+
+export function isMascot(symbol: SlotSymbol): symbol is SlotMascot {
+  return "kind" in symbol && symbol.kind === "mascot"
+}
+
+export function slotTitle(symbol: SlotSymbol): string {
+  return isMascot(symbol) ? `Our Mascot -- ${symbol.title}` : symbol.title
+}
+
+//no link for mascots (not playable)
+export function slotHref(symbol: SlotSymbol): string | undefined {
+  return isMascot(symbol) ? undefined : symbol.link || "/games"
+}
+
 export const REEL_COUNT = 5
 
-/**
- * The slots shown before any spin (also what the server renders).
- * Deterministic on purpose: random values here would differ between
- * the server and client render and cause a hydration mismatch.
- * Cycles through the pool when it has fewer games than reels.
- */
 export function initialSlots(pool: SlotGame[]): SlotGame[] {
   return Array.from({ length: REEL_COUNT }, (_, i) => pool[i % pool.length])
 }
 
 /** Random integer in [0, max). */
-function randomIndex(max: number): number {
-  return Math.floor(Math.random() * max)
+function randomIndex(max: number, random = Math.random): number {
+  return Math.floor(random() * max)
 }
 
 /**
@@ -36,9 +79,28 @@ export function pickRandomSlots(pool: SlotGame[], count: number): SlotGame[] {
 }
 
 /** Picks the lever's winning game, avoiding the previous winner when possible. */
-export function pickWinner(pool: SlotGame[], previous: SlotGame | null): SlotGame {
+export function pickWinner(
+  pool: SlotGame[],
+  previous: SlotGame | null,
+  random = Math.random
+): SlotGame {
   const candidates = pool.length > 1 ? pool.filter((g) => g !== previous) : pool
-  return candidates[randomIndex(candidates.length)]
+  return candidates[randomIndex(candidates.length, random)]
+}
+
+/** One 15% mascot draw per pull, then an equal choice among the four mascots. */
+export function pickOutcome(
+  pool: SlotGame[],
+  previous: SlotSymbol | null,
+  random = Math.random
+): SlotSymbol {
+  if (random() < MASCOT_CHANCE)
+    return MASCOTS[randomIndex(MASCOTS.length, random)]
+  return pickWinner(
+    pool,
+    previous && !isMascot(previous) ? previous : null,
+    random
+  )
 }
 
 /**
@@ -47,11 +109,11 @@ export function pickWinner(pool: SlotGame[], previous: SlotGame | null): SlotGam
  * games in between that never repeat back to back.
  */
 export function buildStrip(
-  pool: SlotGame[],
-  from: SlotGame,
-  target: SlotGame,
+  pool: SlotSymbol[],
+  from: SlotSymbol,
+  target: SlotSymbol,
   length: number
-): SlotGame[] {
+): SlotSymbol[] {
   const strip = [from]
   for (let i = 0; i < length; i++) {
     const prev = strip[strip.length - 1]
@@ -60,7 +122,9 @@ export function buildStrip(
   }
   // Avoid a back-to-back repeat right before the target, too
   if (pool.length > 1 && strip[strip.length - 1] === target) {
-    strip[strip.length - 1] = pool.find((g) => g !== target && g !== strip[strip.length - 2]) ?? strip[strip.length - 1]
+    strip[strip.length - 1] =
+      pool.find((g) => g !== target && g !== strip[strip.length - 2]) ??
+      strip[strip.length - 1]
   }
   strip.push(target)
   return strip
