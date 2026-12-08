@@ -99,6 +99,10 @@ const config = {
           "0%, 49.999%": { opacity: "1" },
           "50%, 100%": { opacity: "0.2" },
         },
+        "credits-scroll": {
+          "0%, 10%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(var(--credits-distance))" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -106,6 +110,7 @@ const config = {
         gradient: "gradient 3s linear infinite",
         "bulb-chase": "bulb-chase var(--chase-speed, 0.9s) step-end infinite",
         "bulb-blink": "bulb-blink 0.5s step-end infinite",
+        "credits-scroll": "credits-scroll var(--credits-duration) linear infinite",
       },
       fontFamily: {
         inter: ["var(--font-inter)"],

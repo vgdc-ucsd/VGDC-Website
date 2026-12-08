@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { useReducedMotion } from "framer-motion"
-import styles from "./SlotMachine.module.css"
 
 //credits scroll passes from left to right
 export default function GameCredits({
@@ -43,7 +42,7 @@ export default function GameCredits({
   return (
     <div
       ref={viewportRef}
-      className={styles.credits}
+      className="group/credits w-full overflow-hidden text-[length:inherit] leading-[1.2] text-inherit -outline-offset-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-c-color motion-reduce:overflow-x-auto"
       tabIndex={distance > 0 ? 0 : undefined}
       title={`Credits: ${credits}`}
       style={
@@ -54,7 +53,11 @@ export default function GameCredits({
       }
     >
       <div
-        className={`${styles.creditsTrack} ${scrolling ? styles.creditsScrolling : ""}`}
+        className={`flex w-max min-w-full gap-[32px] whitespace-nowrap motion-reduce:justify-start [&>span]:shrink-0 ${
+          scrolling
+            ? "animate-credits-scroll justify-start group-hover/credits:[animation-play-state:paused] group-focus-within/credits:[animation-play-state:paused] motion-reduce:animate-none"
+            : "justify-center"
+        }`}
       >
         <span ref={textRef}>Credits: {credits}</span>
         {scrolling && <span aria-hidden="true">Credits: {credits}</span>}

@@ -7,7 +7,6 @@ import SlotReel from "./SlotReel"
 import SlotLever from "./SlotLever"
 import MarqueeLights from "./MarqueeLights"
 import GameMarquee from "./GameMarquee"
-import styles from "./SlotMachine.module.css"
 import {
   REEL_COUNT,
   MASCOTS,
@@ -172,7 +171,9 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
       transition={{ delay: 0.2, ease: "easeOut", duration: 0.4 }}
       className="mb-8 font-mojangles md:mb-12"
     >
-      <div className={styles.cabinet}>
+      {/* Half-resolution artwork coordinates: cabinet (89, 215), 943 × 365.
+          Crop the transparent canvas while preserving the original 2242 × 1346 PNG. */}
+      <div className="relative isolate aspect-[943/365] min-h-[280px] w-full overflow-hidden">
         <Image
           src="/slot-machine-frame.png"
           alt=""
@@ -180,10 +181,10 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
           height={1346}
           unoptimized
           draggable={false}
-          className={styles.artwork}
+          className="pointer-events-none absolute left-[calc(-89/943*100%)] top-[calc(-215/365*100%)] h-[calc(673/365*100%)] w-[calc(1121/943*100%)] max-w-none select-none"
         />
         {/* Marquee title display */}
-        <div className={styles.marquee}>
+        <div className="absolute left-[calc(26/943*100%)] top-[calc(11/365*100%)] h-[calc(47/365*100%)] w-[calc(891/943*100%)]">
           <div
             aria-live="polite"
             className="relative flex h-full items-center justify-center overflow-hidden bg-black px-3"
@@ -199,13 +200,13 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
         </div>
 
         {/* Reels + lever */}
-        <div className={styles.reelBay}>
+        <div className="absolute left-[calc(60/943*100%)] top-[calc(124/365*100%)] h-[calc(166/365*100%)] w-[calc(823/943*100%)]">
           <MarqueeLights
             mode={spinning ? "spin" : winner ? "win" : "idle"}
             className="h-full overflow-hidden bg-black"
           >
             <div className="flex h-full items-stretch gap-1.5 sm:gap-3">
-              <div className={styles.reels}>
+              <div className="grid min-w-0 flex-1 grid-cols-5 items-center gap-[clamp(4px,1vw,16px)] [&>a]:max-h-full [&>a]:w-full">
                 {strips.map((strip, i) => (
                   <SlotReel
                     key={i}
@@ -233,7 +234,7 @@ export default function SlotMachine({ games }: { games: SlotGame[] }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className={styles.play}
+            className="absolute inset-x-0 bottom-0 flex h-[calc(52/365*100%)] min-h-[44px] items-center justify-center"
           >
             <motion.a
               role="link"
