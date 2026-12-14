@@ -5,6 +5,8 @@ import { useSearchParams, useRouter, usePathname, redirect } from "next/navigati
 import { toast } from "@/components/ui/use-toast"
 import Confetti from "react-confetti"
 import { motion } from "framer-motion"
+import { useSession } from "next-auth/react"
+import { getOfficerBioFormInitialValues } from "@/lib/form-actions"
 
 // In seconds.
 const NOTIFICATION_DURATION = 5
@@ -13,6 +15,7 @@ export default function QueryParamHandler() {
   const query = useSearchParams()
   const router = useRouter()
   const pathName = usePathname()
+  const { data: session } = useSession()
 
   const [windowSize, setWindowSize] = useState({
     width: 300,
@@ -65,6 +68,24 @@ export default function QueryParamHandler() {
       router.replace(newUrl, { scroll: false })
     }
   }, [pathName, query])
+
+  useEffect(() => {
+    // Check for officer without a bio
+    if (pathName !== "/profile"
+      && session?.user.role === "officer"
+    ) {
+      getOfficerBioFormInitialValues().then((value) => {
+        if (value === null) {
+          const { dismiss } = toast({
+            title: "Welcome new officer!",
+            description: "Please complete your profile",
+          })
+          setTimeout(dismiss, NOTIFICATION_DURATION * 1000)
+          redirect("/profile")
+        }
+      })
+    }
+  }, [pathName, query, session])
 
   return showConfetti &&
     <motion.div
