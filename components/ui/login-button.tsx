@@ -19,7 +19,7 @@ import { FaDiscord } from "react-icons/fa";
 
 export default function LoginButton(
   { className = "", signOutRedirect, signInRedirect }
-    : { className?: string, signOutRedirect: string, signInRedirect: string }
+    : { className?: string, signOutRedirect?: string, signInRedirect?: string }
 ) {
   const { data: session, status } = useSession();
   const [open, setOpen] = useState(false);
@@ -111,7 +111,7 @@ export default function LoginButton(
 
   return (
     <Button
-      onClick={() => signIn("discord", { callbackUrl: `${signInRedirect}?signIn=Success`})}
+      onClick={() => signIn("discord", { callbackUrl: signInRedirect && `${signInRedirect}?signIn=Success`})}
       variant="outline"
       className={cn("md:w-auto bg-black text-text-grey border-white/20 hover:text-gray-600 hover:bg-black", className)}
     >
