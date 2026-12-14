@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useSearchParams, useRouter, usePathname, redirect } from "next/navigation"
-import { toast } from "@/components/ui/use-toast"
+import { toast, type Toast } from "@/components/ui/use-toast"
 import Confetti from "react-confetti"
 import { motion } from "framer-motion"
 import { useSession } from "next-auth/react"
@@ -16,6 +16,25 @@ export default function QueryParamHandler() {
   const router = useRouter()
   const pathName = usePathname()
   const { data: session } = useSession()
+  const [toastSet, setToastSet] = useState<Set<string>>(new Set<string>())
+
+  const toastIfNotPresent = (props: Toast, identifier: string, duration = NOTIFICATION_DURATION) => {
+    if (toastSet.has(identifier)) return
+
+    const { dismiss } = toast(props)
+
+    const updatedSet = new Set(toastSet)
+    updatedSet.add(identifier)
+    setToastSet(updatedSet)
+
+    setTimeout(() => {
+      dismiss()
+
+      const updatedSet = new Set(toastSet)
+      updatedSet.delete(identifier)
+      setToastSet(updatedSet)
+    }, duration * 1000)
+  }
 
   const [windowSize, setWindowSize] = useState({
     width: 300,
@@ -44,11 +63,10 @@ export default function QueryParamHandler() {
       updatedQuery.delete("error")
       const queryString = updatedQuery.toString()
 
-      const { dismiss } = toast({
+      toastIfNotPresent({
         title: "Sign in failed",
         description: "Make sure to use an account that is a VGDC Discord server member."
-      })
-      setTimeout(dismiss, NOTIFICATION_DURATION * 1000)
+      }, "failed-sign-in")
 
       const newUrl = `${pathName}${queryString ? "?" + queryString : ""}`
       router.replace(newUrl, { scroll: false })
@@ -56,31 +74,25 @@ export default function QueryParamHandler() {
       const updatedQuery = new URLSearchParams(query.toString())
       updatedQuery.delete("signIn")
       const queryString = updatedQuery.toString()
-      const { dismiss } = toast({ title: "Signed in successfully" })
-      setShowConfetti(true)
+      toastIfNotPresent({ title: "Signed in successfully" }, "successful-sign-in")
 
-      setTimeout(() => {
-        dismiss()
-        setShowConfetti(false)
-      }, NOTIFICATION_DURATION * 1000)
+      setShowConfetti(true)
+      setTimeout(() => setShowConfetti(false), NOTIFICATION_DURATION * 1000)
 
       const newUrl = `${pathName}${queryString ? "?" + queryString : ""}`
       router.replace(newUrl, { scroll: false })
     }
-  }, [pathName, query])
 
-  useEffect(() => {
     // Check for officer without a bio
     if (pathName !== "/profile"
       && session?.user.role === "officer"
     ) {
       getOfficerBioFormInitialValues().then((value) => {
         if (value === null) {
-          const { dismiss } = toast({
+          toastIfNotPresent({
             title: "Welcome new officer!",
             description: "Please complete your profile",
-          })
-          setTimeout(dismiss, NOTIFICATION_DURATION * 1000)
+          }, "new-officer-signin")
           redirect("/profile")
         }
       })
