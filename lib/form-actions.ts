@@ -13,6 +13,8 @@ import { GameFormValues, GameInput, gameInputSchema } from "@/lib/schemas/game";
 import { BlogPostCreateInput, GameCreateInput } from "@/lib/generated/prisma/models";
 import { BlogPostFormValues, BlogPostInput, blogPostInputSchema } from "@/lib/schemas/blog-post";
 import { removeImages } from "@/lib/images.server";
+import { officerBioFormSchema, OfficerBioFormValues } from "./schemas/officer-bio";
+import { getCurrentYear } from "./officers";
 
 export type FormActionResult<TValues> = 
   | { ok: true; }
@@ -326,4 +328,152 @@ export async function createBlogPost(input: BlogPostInput): Promise<FormActionRe
   revalidatePath("/news")
   revalidatePath("/");
   return { ok: true };
+}
+
+export async function createOfficerBio(input: OfficerBioFormValues) {
+  const session = await auth()
+  if (session?.user.role != "officer") return { ok: false, error: "You must be signed in as an officer to create an officer bio" }
+
+  const parsed = officerBioFormSchema.safeParse(input)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    return { ok: false, error: issue.message, field: issue.path[0] as keyof OfficerBioFormValues }
+  }
+  const values = parsed.data
+
+  try {
+    await prisma.user.update({
+      where: { id: session.user.id! },
+      data: { name: input.name },
+    })
+    const currentYear = await prisma.officerYear.findUnique(
+      {where: {year: await getCurrentYear()}}
+    )
+
+    let imageCropId: number | null = null
+    if (values.imageCrop) {
+      imageCropId = (await prisma.imageCrop.create({
+        data: values.imageCrop,
+        select: { id: true },
+      })).id
+    }
+
+    await prisma.officerBio.create({
+      data: {
+        description: values.description,
+        image: values.image,
+        position: values.position,
+        officerYearId: currentYear?.id!,
+        userId: session.user.id!,
+        imageCropId,
+      }
+    })
+  } catch (error) {
+    console.error("createOfficerBio failed", error)
+    return { ok: false, error: "Couldn't create the officer bio. Please try again." }
+  }
+
+  revalidatePath("/officers")
+  return { ok: true }
+}
+
+export async function updateOfficerBio(input: OfficerBioFormValues): Promise<FormActionResult<OfficerBioFormValues>> {
+  const session = await auth()
+  if (session?.user.role != "officer") return { ok: false, error: "You must be signed in as an officer to update an officer bio" }
+  const userId = session.user.id!
+
+  const parsed = officerBioFormSchema.safeParse(input)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    return { ok: false, error: issue.message, field: issue.path[0] as keyof OfficerBioFormValues }
+  }
+  const values = parsed.data
+
+  try {
+    const currentYearText = await getCurrentYear()
+    const currentYearBio = (await prisma.officerYear.findUnique({
+      where: { year: currentYearText },
+      include: {
+        officerBios: {
+          where: { userId: userId },
+          select: {
+            id: true,
+            imageCropId: true,
+          }
+        }
+      }
+    }))?.officerBios?.[0]
+
+    if (!currentYearBio) {
+      throw new Error("No bio associated with this officer exists for this year")
+    }
+
+    await prisma.officerBio.update({
+      where: { id: currentYearBio.id },
+      data: {
+        description: values.description,
+        image: values.image,
+        position: values.position,
+      }
+    })
+
+    await prisma.user.update({
+      where: { id: session.user.id! },
+      data: { name: input.name },
+    })
+
+    if (values.imageCrop) {
+      if (currentYearBio.imageCropId) {
+        await prisma.imageCrop.update({
+          where: { id: currentYearBio.imageCropId },
+          data: values.imageCrop
+        })
+      } else {
+        const newImageCrop = await prisma.imageCrop.create({data: values.imageCrop})
+        await prisma.officerBio.update({
+          where: { id: currentYearBio.id },
+          data: { imageCropId: newImageCrop.id }
+        })
+      }
+    }
+  } catch (error) {
+    console.error("updateOfficerBio failed", error)
+    return { ok: false, error: "Couldn't update the officer bio. Please try again." }
+  }
+
+  revalidatePath("/officers")
+  return { ok: true }
+}
+
+/**
+ * Fetches the current year officer bio associated with the logged in officer
+ * and return the initial values to prefill the officer bio form.
+ */
+export async function getOfficerBioFormInitialValues(): Promise<OfficerBioFormValues | null> {
+  const session = await auth()
+  const userId = session?.user?.id
+  if (session?.user.role !== "officer" || userId === null) {
+    return null
+  }
+
+  const currentYearBio = (await prisma.officerYear.findUnique({
+    where: { year: await getCurrentYear() },
+    include: {
+      officerBios: {
+        where: { userId: userId },
+        include: { imageCrop: true },
+      }
+    }
+  }))?.officerBios[0]
+  const user = await prisma.user.findUnique({ where: {id: userId} })
+
+  if (!currentYearBio || !user) {
+    return null
+  }
+
+  return {
+    ...currentYearBio,
+    name: user.name,
+    imageCrop: currentYearBio.imageCrop
+  }
 }
