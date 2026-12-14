@@ -33,7 +33,7 @@ enum Role {
 }
 
 model Config {
-  key String @id
+  key   String @id
   value String
 }
 
@@ -54,15 +54,26 @@ model User {
   officerBios    OfficerBio[]
 }
 
+model ImageCrop {
+  id             Int         @id @default(autoincrement())
+  zoom           Float
+  offsetX        Float
+  offsetY        Float
+  originalAspect Float
+  officerBio     OfficerBio?
+}
+
 model OfficerBio {
   id            Int         @id @default(autoincrement())
   year          OfficerYear @relation(fields: [officerYearId], references: [id])
   description   String
   image         String?
+  imageCrop     ImageCrop?  @relation(fields: [imageCropId], references: [id])
   position      String
   user          User        @relation(fields: [userId], references: [id])
   userId        Int
   officerYearId Int
+  imageCropId   Int?        @unique
 }
 
 model Event {

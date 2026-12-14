@@ -19,8 +19,7 @@ import {
 import { Button } from "@/components/ui/button"
 
 import { useState, useEffect } from "react"
-import SignOutButton from "./SignOutButton"
-import SignInButton from "./SignInButton"
+import LoginButton from "../ui/login-button"
 
 /**
  * The navbar for the website, with the logo and navigation.
@@ -28,8 +27,7 @@ import SignInButton from "./SignInButton"
  * @returns JSX representation of the navbar.
  */
 export default function Navbar({ offsetSpace = true, hideOnScroll = true }) {
-  const { data: session, status } = useSession()
-  const isAuthenticated = status === "authenticated"
+  const { data: session } = useSession()
   const isOfficer = session?.user.role == "officer"
 
   let menuButton: string = "hover:text-light-grey transition-colors text-lg"
@@ -121,12 +119,7 @@ export default function Navbar({ offsetSpace = true, hideOnScroll = true }) {
                 {/* <Button variant="link" className={getStyle("/")}>
                   <Link href="/">Home</Link>
                 </Button> */}
-                {isAuthenticated
-                  ? <SignOutButton className="mx-auto mt-2" redirect={
-                    pathname == "/dashboard" ? "/" : pathname
-                  } />
-                  : <SignInButton className="mx-auto mt-2" redirect={pathname} />
-                }
+                <LoginButton className="self-center" signOutRedirect={pathname == "/dashboard" ? "/" : pathname} signInRedirect={pathname} />
                 <Button
                   variant="link"
                   className={getStyle("/officers")}
@@ -203,12 +196,7 @@ export default function Navbar({ offsetSpace = true, hideOnScroll = true }) {
               </Link>
             }
           </div>
-          {isAuthenticated
-            ? <SignOutButton className="hidden lg:block relative float-right -top-5" redirect={
-              pathname == "/dashboard" ? "/" : pathname
-            } />
-            : <SignInButton className="hidden lg:block relative float-right -top-5" redirect={pathname} />
-          }
+          <LoginButton className="hidden lg:block relative float-right -top-5" signOutRedirect={pathname === "/dashboard" || pathname === "/profile" ? "/" : pathname} signInRedirect={pathname} />
         </div>
       </div>
     </>

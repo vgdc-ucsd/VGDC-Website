@@ -7,7 +7,7 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card"
 import Image from "next/image"
-import SafeImage from "@/components/global/SafeImage"
+import SafeCroppedImage from "@/components/global/SafeCroppedImage"
 import { motion } from "framer-motion"
 import { OfficerDetails } from "@/lib/officers"
 import { Popover, PopoverContent, PopoverTrigger } from "@radix-ui/react-popover"
@@ -31,10 +31,12 @@ function OfficerAvatar({ officer }: { officer: OfficerDetails }) {
     {/* Avatar */}
     <Avatar className="group mx-auto cursor-pointer h-32 w-32">
       {officer.avatar && (
-        <SafeImage
+        <SafeCroppedImage
           src={officer.avatar}
           width={300}
           height={300}
+          omitWrapperDiv
+          imageCrop={officer.imageCrop ?? undefined}
           alt={`Image of ${officer.name}`}
         />
       )}
@@ -51,7 +53,17 @@ function OfficerBioCard({ officer }: { officer: OfficerDetails }) {
   return (
     <div className="flex justify-between space-x-4">
       <Avatar className="h-8 w-8">
-        <AvatarImage src={officer.avatar} />
+        {/* <AvatarImage src={officer.avatar} /> */}
+        {officer.avatar && (
+          <SafeCroppedImage
+            src={officer.avatar}
+            width={32}
+            height={32}
+            omitWrapperDiv
+            imageCrop={officer.imageCrop ?? undefined}
+            alt={`Image of ${officer.name}`}
+          />
+        )}
         <AvatarFallback>{officer.name[0]}</AvatarFallback>
       </Avatar>
       <div className="flex-grow space-y-1">

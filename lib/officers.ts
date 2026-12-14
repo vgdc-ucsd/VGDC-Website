@@ -2,6 +2,7 @@ import { prisma } from "./prisma"
 import { getRandomMascotImageFallback, imageFallbacks } from "./images.server"
 import { getImageUrl } from "./images.shared";
 import { getRandomElementFromArray, Result } from "./utils";
+import { ImageCrop } from "./generated/prisma/client";
 
 export type OfficerYear = {
   year: string,
@@ -15,6 +16,7 @@ export type OfficerDetails = {
   title: string,
   avatar: string,
   quote: string,
+  imageCrop: Omit<ImageCrop, "id"> | null,
 }
 
 export type SchoolYear = {
@@ -92,7 +94,8 @@ export async function getOfficerYear(yearInput: SchoolYear): Promise<Result<Offi
           // Bios are created in display order
           orderBy: { id: "asc" },
           include: {
-            user: true
+            user: true,
+            imageCrop: true,
           }
         }
       }
@@ -110,6 +113,7 @@ export async function getOfficerYear(yearInput: SchoolYear): Promise<Result<Offi
         title: officer.position,
         avatar: avatar ?? getRandomMascotImageFallback(),
         quote: officer.description,
+        imageCrop: officer.imageCrop,
       } satisfies OfficerDetails;
     });
 

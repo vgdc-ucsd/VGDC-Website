@@ -6,14 +6,25 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useState, useEffect } from "react";
+import { IoLogOut } from "react-icons/io5";
+import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { FaDiscord } from "react-icons/fa";
 
-export default function LoginButton() {
-  const { data: session } = useSession();
+export default function LoginButton(
+  { className = "", signOutRedirect, signInRedirect }
+    : { className?: string, signOutRedirect?: string, signInRedirect?: string }
+) {
+  const { data: session, status } = useSession();
   const [open, setOpen] = useState(false);
+  const isAuthenticated = status === "authenticated"
+  const isOfficer = session?.user.role == "officer"
 
   // Close dropdown when window is resized to mobile
   useEffect(() => {
@@ -27,8 +38,8 @@ export default function LoginButton() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  if (session) {
-    const userName = session.user?.name || "User";
+  if (isAuthenticated) {
+    const userName = session.discordUser?.serverName ?? session.discordUser?.globalName ?? session.user.name ?? "User";
     const userImage = session.user?.image ?? undefined;
     const initials = userName
       .split(" ")
@@ -38,10 +49,10 @@ export default function LoginButton() {
       .slice(0, 2);
 
     return (
-      <>
+      <div className={className}>
         {/* Desktop View - Dropdown */}
         {/* we love hamburgerrr */}
-        <div className="hidden md:block">
+        <div>
           <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-2 hover:text-gray-600 transition-colors">
@@ -54,48 +65,58 @@ export default function LoginButton() {
                 <span className="text-text-grey text-lg font-light">{userName}</span>
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent 
-              align="end"
-              sideOffset={8}
-              className="z-[60] bg-black border-white/20 min-w-[100px] p-1">
-              <DropdownMenuItem  
-                onClick={() => signOut()}
-                className=" cursor-pointer text-text-grey hover:text-gray-600 transition-colors text-sm font-light focus:text-gray-600 focus:bg-transparent items-center text-center justify-center">
-                Sign Out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
+            <DropdownMenuPortal>
+              <DropdownMenuContent className="bg-background-grey border-none" >
+                {isOfficer && <>
+                  <DropdownMenuItem
+                    className="cursor-pointer text-text-white"
+                  >
+                    <Link href="/profile">Profile</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="mx-1" />
+                </>}
+                <DropdownMenuItem
+                  onClick={() => signOut({ callbackUrl: signOutRedirect })}
+                  className="cursor-pointer text-text-white"
+                >
+                  Sign Out
+                  <IoLogOut className="ml-auto" />
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
           </DropdownMenu>
         </div>
 
         {/* Mobile View*/}
-        <div className="flex md:hidden items-center gap-3">
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={userImage} alt={userName} />
-            <AvatarFallback className="bg-white text-black text-xs">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <span className="text-text-grey text-lg font-light">{userName}</span>
-          <Button
-            onClick={() => signOut()}
-            variant="outline"
-            size="sm"
-            className="ml-auto bg-black text-text-grey border-white/20 hover:text-gray-600 hover:bg-black"
-          >
-            Sign Out
-          </Button>
-        </div>
-      </>
+        {/* <div className="flex md:hidden items-center gap-3"> */}
+        {/*   <Avatar className="h-8 w-8"> */}
+        {/*     <AvatarImage src={userImage} alt={userName} /> */}
+        {/*     <AvatarFallback className="bg-white text-black text-xs"> */}
+        {/*       {initials} */}
+        {/*     </AvatarFallback> */}
+        {/*   </Avatar> */}
+        {/*   <span className="text-text-grey text-lg font-light">{userName}</span> */}
+        {/*   <Button */}
+        {/*     onClick={() => signOut()} */}
+        {/*     variant="outline" */}
+        {/*     size="sm" */}
+        {/*     className="ml-auto bg-black text-text-grey border-white/20 hover:text-gray-600 hover:bg-black" */}
+        {/*   > */}
+        {/*     Sign Out */}
+        {/*   </Button> */}
+        {/* </div> */}
+      </div>
     );
   }
 
   return (
-    <Button 
-      onClick={() => signIn("discord")} 
+    <Button
+      onClick={() => signIn("discord", { callbackUrl: signInRedirect && `${signInRedirect}?signIn=Success`})}
       variant="outline"
-      className="w-full md:w-auto bg-black text-text-grey border-white/20 hover:text-gray-600 hover:bg-black"
+      className={cn("md:w-auto bg-black text-text-grey border-white/20 hover:text-gray-600 hover:bg-black", className)}
     >
-      Sign in with Discord
+      <FaDiscord size={24} className="inline relative mr-2" />
+      Sign in
     </Button>
   );
 }

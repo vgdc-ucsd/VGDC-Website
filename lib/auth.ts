@@ -6,26 +6,40 @@ import type {
   NextApiResponse,
 } from "next"
 import { getServerSession } from "next-auth"
+import { prisma } from "./prisma"
+import { createUser } from "./user"
 
 export type UserRole = "member" | "officer"
 
+export type DiscordUser = {
+  id: string
+  username: string
+  avatar: string
+  discriminator: string
+  globalName: string | null
+  serverName: string | null
+}
+
+export type AuthUser = {
+  name: string | null
+  email: string | null
+  image: string | null
+  role: UserRole,
+  id: number | null,
+}
+
 declare module "next-auth" {
   interface Session {
-    user: {
-      name?: string | null
-      email?: string | null
-      image?: string | null
-      id: string;
-      role: string;
-    },
+    user: AuthUser,
+    discordUser: DiscordUser,
     expires: ISODateString
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
-    id: string;
-    role: string;
+    discordUser: DiscordUser
+    role: UserRole
   }
 }
 
@@ -52,8 +66,8 @@ export const authOptions: NextAuthOptions = {
               "Authorization": `Bearer ${account.access_token!}`,
             }
           })
-          const guild_member_info = await response.json()
-          return guild_member_info.code != 10004
+          const guildMemberInfo = await response.json()
+          return guildMemberInfo.code != 10004
         }
       } catch (_) { }
 
@@ -62,33 +76,63 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, account }) {
       try {
         if (account && account.access_token) {
-          const GUILD_MEMBER_URL = `https://discord.com/api/users/@me/guilds/${process.env.DISCORD_GUILD_ID!}/member`
-          const response = await fetch(GUILD_MEMBER_URL, {
+          const USER_URL = "https://discord.com/api/users/@me"
+          const userResponse = await fetch(USER_URL, {
             headers: {
               "Authorization": `Bearer ${account.access_token!}`,
             }
           })
-          const guild_member_info = await response.json()
-          const roles = guild_member_info.roles as string[]
+          const userResponseJSON = await userResponse.json()
+          token.discordUser = { globalName: userResponseJSON.global_name, ...userResponseJSON }
+
+          const GUILD_MEMBER_URL = `https://discord.com/api/users/@me/guilds/${process.env.DISCORD_GUILD_ID!}/member`
+          const guildResponse = await fetch(GUILD_MEMBER_URL, {
+            headers: {
+              "Authorization": `Bearer ${account.access_token!}`,
+            }
+          })
+          const guildMemberInfo = await guildResponse.json()
+          const roles = guildMemberInfo.roles as string[]
           if (roles.includes(process.env.DISCORD_OFFICER_ROLE_ID!)) {
             token.role = "officer"
           } else {
             token.role = "member"
           }
+
+          if (guildMemberInfo.nick) {
+            token.discordUser.serverName = guildMemberInfo.nick
+          }
         }
       } finally { return token }
     },
     async session({ session, token }) {
+      session.discordUser = token.discordUser
+
       if (session.user) {
-        session.user.id = token.sub!;
-        session.user.role = token.role;
+        const role = token.role
+        session.user.role = role
+
+        // Load user.id with database id
+        const userRow = await prisma.user.findUnique({
+          where: { discordID: token.discordUser.id }
+        })
+        if (userRow) {
+          session.user.id = userRow.id
+        } else if (role === "officer") {
+          // Create new user
+          const newUser = await createUser(session.discordUser, "officer")
+          session.user.id = newUser.id
+        } else {
+          session.user.id = null
+        }
       }
+
       return session
     },
   },
   pages: {
     signIn: "/",
-    error: "/"
+    error: "/",
   }
 }
 
