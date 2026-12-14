@@ -196,7 +196,7 @@ export default function Navbar({ offsetSpace = true, hideOnScroll = true }) {
               </Link>
             }
           </div>
-          <LoginButton className="hidden lg:block relative float-right -top-5" signOutRedirect={pathname == "/dashboard" ? "/" : pathname} signInRedirect={pathname} />
+          <LoginButton className="hidden lg:block relative float-right -top-5" signOutRedirect={pathname === "/dashboard" || pathname === "/profile" ? "/" : pathname} signInRedirect={pathname} />
         </div>
       </div>
     </>
