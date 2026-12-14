@@ -10,6 +10,7 @@ import { updateOfficerBio, createOfficerBio } from "@/lib/form-actions"
 import { officerBioFormSchema, OfficerBioFormValues } from "@/lib/schemas/officer-bio"
 import { useState } from "react"
 import CropImageUploadInput from "./CropImageUploadInput"
+import { toast } from "@/components/ui/use-toast"
 
 const ASPECT_RATIO = 1
 
@@ -28,6 +29,9 @@ export default function OfficerBioForm({ initialValues }: { initialValues?: Offi
     if (!result.ok) {
       form.setError(result.field ?? "root", { message: result.error })
     }
+
+    const { dismiss } = toast({ title: (isUpdating ? "Update" : "Create") + " bio successfully!"})
+    setTimeout(dismiss, 5000)
   }
 
   return (
